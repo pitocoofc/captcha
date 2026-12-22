@@ -1,736 +1,687 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <title>Verificação de Segurança</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-
-    body {
-      background:
-        radial-gradient(900px 500px at 50% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
-        #0f172a;
-      color: #f8fafc;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      padding: 16px;
-    }
-
-    .captcha-card {
-      background: #1e293b;
-      padding: 28px 24px 22px;
-      border-radius: 16px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.08) inset;
-      width: 100%;
-      max-width: 400px;
-      border: 1px solid #334155;
-      text-align: center;
-    }
-
-    .captcha-badge {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto 12px;
-      display: grid;
-      place-items: center;
-      border-radius: 12px;
-      background: rgba(56, 189, 248, 0.12);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.25);
-    }
-
-    .captcha-header {
-      font-size: 1.2rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: #f8fafc;
-    }
-
-    .captcha-sub {
-      font-size: 0.85rem;
-      color: #94a3b8;
-      margin-bottom: 18px;
-      line-height: 1.4;
-    }
-
-    /* Carregamento */
-    .spinner-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px 0;
-    }
-
-    .spinner {
-      width: 38px;
-      height: 38px;
-      border: 4px solid #334155;
-      border-top: 4px solid #38bdf8;
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-      margin-bottom: 12px;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .challenge-content { display: none; }
-
-    .challenge-box {
-      background: #0b1220;
-      border: 1px solid #1e293b;
-      padding: 10px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      user-select: none;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      min-width: 0;
-      flex: 1;
-      border-radius: 8px;
-      background: #020617;
-    }
-
-    .challenge-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .icon-btn {
-      width: 36px;
-      height: 36px;
-      display: grid;
-      place-items: center;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      color: #cbd5e1;
-      cursor: pointer;
-      padding: 0;
-      transition: background 0.15s, color 0.15s, transform 0.1s;
-    }
-    .icon-btn:hover { background: #334155; color: #f8fafc; }
-    .icon-btn:active { transform: scale(0.94); }
-    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .icon-btn[hidden] { display: none; }
-
-    input[type="text"] {
-      width: 100%;
-      height: 46px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #475569;
-      background: #0b1220;
-      color: #f8fafc;
-      margin-bottom: 12px;
-      outline: none;
-      text-align: center;
-      font-size: 1.05rem;
-      font-weight: 600;
-      letter-spacing: 0.28em;
-      text-transform: uppercase;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    input[type="text"]::placeholder {
-      letter-spacing: 0.02em;
-      font-weight: 400;
-      color: #64748b;
-    }
-    input[type="text"]:focus {
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-    }
-    input[type="text"]:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    button.verify-btn {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #2563eb;
-      color: #fff;
-      font-size: 0.98rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, transform 0.1s, opacity 0.15s;
-    }
-    button.verify-btn:hover { background: #1d4ed8; }
-    button.verify-btn:active { transform: scale(0.99); }
-    button.verify-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .icon-btn:focus-visible,
-    button.verify-btn:focus-visible {
-      outline: 2px solid #38bdf8;
-      outline-offset: 2px;
-    }
-
-    .status-msg {
-      margin-top: 12px;
-      font-size: 0.9rem;
-      font-weight: 500;
-      min-height: 22px;
-      line-height: 1.35;
-    }
-    .success { color: #4ade80; }
-    .error { color: #f87171; }
-
-    .meta {
-      margin-top: 6px;
-      font-size: 0.76rem;
-      color: #64748b;
-      min-height: 16px;
-    }
-
-    .shake { animation: shake 0.35s ease; }
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-6px); }
-      40% { transform: translateX(6px); }
-      60% { transform: translateX(-4px); }
-      80% { transform: translateX(4px); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .spinner { animation-duration: 2.2s; }
-      .shake { animation: none; }
-    }
-  </style>
-</head>
-<body>
-
-  <main class="captcha-card">
-    <div class="captcha-badge" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/>
-        <path d="M9 12l2 2 4-4"/>
-      </svg>
-    </div>
-    <h1 class="captcha-header">Verificação Humana</h1>
-    <p class="captcha-sub">Digite o código da imagem para continuar.</p>
-
-    <div id="loader" class="spinner-container">
-      <div class="spinner"></div>
-      <span style="font-size: 0.85rem; color: #94a3b8;">Preparando verificação...</span>
-    </div>
-
-    <div id="challengeArea" class="challenge-content">
-      <div class="challenge-box">
-        <canvas id="captchaCanvas" width="480" height="140" role="img" aria-label="Imagem com o código de verificação"></canvas>
-        <div class="challenge-actions">
-          <button type="button" class="icon-btn" id="refreshBtn" title="Gerar novo código" aria-label="Gerar novo código">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 11a8 8 0 1 0-2.3 6.3"/>
-              <path d="M20 4v7h-7"/>
-            </svg>
-          </button>
-          <button type="button" class="icon-btn" id="audioBtn" title="Ouvir o código" aria-label="Ouvir o código" hidden>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 9v6h4l5 4V5L8 9H4z"/>
-              <path d="M16.5 8.5a5 5 0 0 1 0 7"/>
-              <path d="M19 6a8.5 8.5 0 0 1 0 12"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <input type="text" id="userInput" placeholder="Digite o código (6 caracteres)" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" inputmode="text" aria-label="Código da imagem">
-      <button type="button" class="verify-btn" id="verifyBtn">Verificar</button>
-    </div>
-
-    <div id="status" class="status-msg" role="status" aria-live="polite"></div>
-    <div id="tentativas" class="meta"></div>
-  </main>
-
-  <script>
-    (function () {
-      "use strict";
-
-      // 1. Impede que o desafio seja embutido em iframes de terceiros.
-      if (window.top !== window.self) {
-        try {
-          window.top.location = window.self.location;
-        } catch (erro) {
-          document.documentElement.innerHTML = "";
-          return;
-        }
-      }
-
-      // 2. Configuração
-      const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0, 1, I e O
-      const TAMANHO_CODIGO = 6;
-      const TEMPO_CARREGAMENTO_MS = 700;
-      const TEMPO_MINIMO_MS = 2500;        // tempo mínimo entre exibir o desafio e verificar
-      const MAX_TENTATIVAS = 5;
-      const TEMPO_BLOQUEIO_MS = 30000;     // pausa após esgotar as tentativas
-      const CORES = ["#38bdf8", "#f43f5e", "#a78bfa", "#facc15", "#34d399"];
-      const CORES_TEXTO = ["#f8fafc", "#e0f2fe", "#fde68a", "#bbf7d0", "#fecdd3", "#ddd6fe"];
-      const FONTES = [
-        "Arial, Helvetica, sans-serif",
-        "Georgia, 'Times New Roman', serif",
-        "'Courier New', Courier, monospace",
-        "'Trebuchet MS', Verdana, sans-serif",
-        "Verdana, Geneva, sans-serif"
-      ];
-      const NOMES_FONETICOS = {
-        A: "á", B: "bê", C: "cê", D: "dê", E: "é", F: "éfe", G: "gê", H: "agá",
-        I: "i", J: "jota", K: "cá", L: "éle", M: "ême", N: "êne", O: "ó",
-        P: "pê", Q: "quê", R: "érre", S: "ésse", T: "tê", U: "u", V: "vê",
-        W: "dáblio", X: "xis", Y: "ípsilon", Z: "zê",
-        2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove"
-      };
-
-      // 3. Destino do redirecionamento
-      function extrairUrlDestino() {
-        const bruto = new URLSearchParams(window.location.search).get("url");
-        if (!bruto) return "https://google.com";
-        const candidato = /^[a-z][a-z0-9+.-]*:\/\//i.test(bruto) ? bruto : "https://" + bruto;
-        try {
-          const url = new URL(candidato);
-          if (url.protocol === "http:" || url.protocol === "https:") return url.href;
-        } catch (erro) { /* URL inválida */ }
-        return "https://google.com";
-      }
-      const targetUrl = extrairUrlDestino();
-
-      // 4. Elementos e estado
-      const loader = document.getElementById("loader");
-      const challengeArea = document.getElementById("challengeArea");
-      const canvas = document.getElementById("captchaCanvas");
-      const ctx = canvas.getContext("2d");
-      const input = document.getElementById("userInput");
-      const verifyBtn = document.getElementById("verifyBtn");
-      const refreshBtn = document.getElementById("refreshBtn");
-      const audioBtn = document.getElementById("audioBtn");
-      const status = document.getElementById("status");
-      const tentativasEl = document.getElementById("tentativas");
-      const card = document.querySelector(".captcha-card");
-
-      let codigoAtual = "";
-      let tentativasRestantes = MAX_TENTATIVAS;
-      let bloqueadoAte = 0;
-      let temporizadorBloqueio = null;
-      let desafioMostradoEm = 0;
-      let codigoPronto = false;
-
-      // 5. Utilidades
-      function hexParaRgba(hex, alpha) {
-        const valor = parseInt(hex.slice(1), 16);
-        const r = (valor >> 16) & 255;
-        const g = (valor >> 8) & 255;
-        const b = valor & 255;
-        return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
-      }
-
-      function gerarCodigo() {
-        const valores = new Uint32Array(TAMANHO_CODIGO);
-        if (window.crypto && window.crypto.getRandomValues) {
-          window.crypto.getRandomValues(valores);
-        } else {
-          for (let i = 0; i < valores.length; i++) valores[i] = Math.floor(Math.random() * 0x100000000);
-        }
-        let codigo = "";
-        for (let i = 0; i < valores.length; i++) {
-          codigo += ALFABETO.charAt(valores[i] % ALFABETO.length);
-        }
-        return codigo;
-      }
-
-      function definirStatus(texto, tipo) {
-        status.textContent = texto;
-        status.className = "status-msg" + (tipo ? " " + tipo : "");
-      }
-
-      function atualizarTentativas() {
-        tentativasEl.textContent = tentativasRestantes > 0
-          ? "Tentativas restantes: " + tentativasRestantes
-          : "Tentativas esgotadas.";
-      }
-
-      function animarErro() {
-        card.classList.remove("shake");
-        void card.offsetWidth;
-        card.classList.add("shake");
-      }
-
-      card.addEventListener("animationend", function () {
-        card.classList.remove("shake");
-      });
-
-      // 6. Geometria e helper de alfa
-      const HACHURAS_REF = 480;
-
-      function hexParaRgba(hex, alpha) {
-        const valor = parseInt(hex.slice(1), 16);
-        const r = (valor >> 16) & 255;
-        const g = (valor >> 8) & 255;
-        const b = valor & 255;
-        return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
-      }
-
-      // Borda de caracteres como curvas SVG inline. Usado como base de forma,
-      // depois deformado e rastreado no canvas. O OCR trava com formas
-      // contornadas e com traços "partidos", não com imagens de glifos puros.
-      const CURVAS_SIMBOLOS = {
-        A: "M14 37 L4 3 L14 3 L24 3 L34 37 M24 3 L24 37 L4 37 M14 3 L4 37 M24 3 L34 37",
-        B: "M4 3 L4 37 L34 37 M4 3 L34 3 L34 18 L10 18 L10 22 L34 22 L34 34 L4 34 Z M14 3 L14 18 M14 22 L14 34",
-        C: "M30 5 L8 5 C30 5 5 19 5 19 L5 25 C5 37 20 37 20 37 L10 37",
-        D: "M4 3 L4 37 L34 37 L28 3 L4 3 M24 3 L24 37",
-        E: "M4 3 L34 3 L34 5 L14 5 L14 20 L30 20 L30 22 L14 22 L14 37 L34 37 L34 35 L4 35 Z M4 3 L34 3 M4 3 L34 35",
-        F: "M4 3 L34 3 L34 5 L14 5 L14 20 L30 20 L30 22 L4 22 Z M4 3 L34 3 M4 3 L34 5 L4 35 M4 3 L4 37",
-        G: "M30 5 L8 5 C30 5 5 19 5 19 L5 30 C5 37 20 37 20 37 L10 37 M24 30 L24 37",
-        H: "M4 3 L4 37 M34 3 L34 37 M4 19 L34 19 M4 3 L34 3",
-        J: "M24 4 L4 4 L4 37 L14 37 M4 9 L24 9 M4 4 L4 0",
-        K: "M4 3 L4 37 M34 3 L4 19 M34 37 L4 19 M34 3 L4 37",
-        L: "M4 3 L4 37 L34 37 M4 3 L34 3",
-        M: "M4 37 L4 3 L14 18 L24 3 L24 37 M4 3 L24 37 M4 37 L24 37 M4 3 L14 18 M14 18 L34 37 M24 3 L34 37",
-        N: "M4 37 L4 3 L34 37 M4 3 L34 37 M4 3 L4 37 M4 3 L24 20 M24 20 L34 3",
-        P: "M4 3 L4 37 L34 37 L34 3 L4 3 M14 3 L14 21 M24 21 L4 21 L4 25 M4 25 L34 25",
-        Q: "M30 5 L8 5 C30 5 5 30 5 30 L5 37 M24 24 L38 24",
-        R: "M4 3 L4 37 L34 37 L34 3 L4 3 M14 3 L14 22 L34 3 M4 27 L16 37 L34 37",
-        S: "M24 5 L4 5 C30 5 32999 19 19 19 L5 25 C25 37 30 37 30 37 L4 37 M24 25 L30 19 C25 25 20 25 20 25",
-        T: "M4 3 L34 3 L19 37 M19 3 L19 37 M4 3 L19 20 M19 3 L34 3",
-        U: "M4 5 L4 33 M34 33 L34 5 C34 37 4 37 4 37 L14 37 M4 5 L14 37 M34 5 L24 37",
-        V: "M4 37 L4 3 L19 37 L19 37 M4 3 L19 37 M19 37 L34 3 M19 37 L24 37",
-        W: "M4 37 L4 3 L14 18 L14 37 M14 18 L24 3 L24 37 M24 3 L34 37 M4 3 L24 37 M4 37 L24 37 M14 18 L34 37",
-        X: "M4 3 L34 37 L34 3 L4 37 M4 3 L34 37 M4 37 L34 3 M4 3 L19 19",
-        Y: "M4 37 L4 22 L19 19 L24 24 L34 3 L34 24 L19 19 L19 37 M34 3 L19 19 M4 37 L19 19",
-        Z: "M4 3 L34 3 L34 37 L4 37 L4 5 L24 3 M4 3 L34 37 M4 5 L34 3 M14 5 L34 37 M4 3 L34 37",
-        2: "M34 3 L4 3 L4 22 L24 22 L34 12 M24 25 L4 25 L4 37 L34 37 M4 3 L34 37",
-        3: "M4 3 L34 3 L34 12 L14 12 L14 16 L34 16 L34 25 L14 25 L14 37 L34 37 M4 16 L14 16 L14 37 L4 37",
-        4: "M4 37 L20 22 L4 22 L4 3 M34 37 L34 3 L20 22 M4 12 L34 12 M20 12 L20 37",
-        5: "M34 4 L4 4 L4 21 L30 21 L30 25 L4 25 L4 37 L34 37 M34 21 L24 21 L24 4 L30 4 M4 4 L30 4",
-        6: "M30 5 L4 5 C30 5 5 22 5 22 L5 22 L14 22 L14 18 L5 18 C12 18 14 18 14 18 L14 18 L14 8 L30 8 L30 22 L14 22 M4 8 L30 8 M4 8 L14 8",
-        7: "M4 3 L34 3 L30 19 L24 3 L4 3 M4 3 L34 37 M34 3 L30 19 M4 3 L24 37",
-        8: "M24 3 L4 12 L4 22 L24 22 L4 32 L24 32 L4 37 L34 37 M24 3 L34 12 M24 12 L34 22 M24 22 L34 32 M24 32 L34 37",
-        9: "M24 3 L34 12 L24 22 M24 22 L4 22 L4 32 M24 22 L34 32 L34 37 L4 37 L4 8 M24 3 L14 8",
-      };
-
-      function rastrearCEP(segmento, x0, y0, escalaX, escalaY, deformacao) {
-        const partes = segmento.split(" ");
-        const coords = [];
-        for (let i = 0; i < partes.length; i++) {
-          const token = partes[i];
-          if (token[0] === "M") { coords.push([parseInt(token.slice(1), 10), coords.length === 0 ? y0 : coords[coords.length-1][1]]); }
-          else if (token[0] === "L") { coords.push([parseInt(token.slice(1), 10), y0 + (i % 2 ? Math.random()*deformacao - deformacao/2 : 0)]); }
-          else { /* ignorar curvas C/Z simples para manter rastreio leve */ }
-        }
-        return coords;
-      }
-
-      function desenharTextoCurvo(codigo, passo, margem) {
-        const W = canvas.width;
-        const H = canvas.height;
-        const deformacao = 2 + Math.random() * 3;
-
-        for (let i = 0; i < codigo.length; i++) {
-          const caractere = codigo.charAt(i);
-          const base = CURVAS_SIMBOLOS[caractere];
-          if (!base) continue;
-
-          const x = margem + passo * (i + 0.5) + (Math.random() * 12 - 6);
-          const y = H / 2 + (Math.random() * 22 - 11);
-          const angulo = (Math.random() - 0.5) * 0.55;
-          const tamanhoBase = 78 + Math.random() * 16;
-          const fatiaX = tamanhoBase / HACHURAS_REF;
-          const fatiaY = tamanhoBase / HACHURAS_REF;
-          const espelho = Math.random() < 0.35 ? -1 : 1;
-
-          const pontos = rastrearCEP(base, x, y, fatiaX, fatiaY, deformacao);
-          if (pontos.length < 2) continue;
-
-          const cor = CORES_TEXTO[Math.floor(Math.random() * CORES_TEXTO.length)];
-          const grosura = 1.5 + Math.random() * 1.8;
-          const logoEscuro = Math.random() < 0.3;
-
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(angulo);
-          ctx.scale(espelho * fatiaX, fatiaY);
-          ctx.lineWidth = grosura;
-          ctx.strokeStyle = `rgba(4, 8, 24, ${0.78 + Math.random() * 0.18})`;
-          ctx.lineJoin = "round";
-          ctx.lineCap = "round";
-
-          ctx.beginPath();
-          ctx.moveTo(pontos[0][0], pontos[0][1]);
-          for (let j = 1; j < pontos.length; j++) {
-            ctx.lineTo(pontos[j][0], pontos[j][1]);
-          }
-          ctx.stroke();
-
-          // rastro leve dentro do traço para "queimar" o glifo e atrapalhar
-          // segmentação por cor/limiar de OCR
-          ctx.strokeStyle = logoEscuro ? hexParaRgba(cor, 0.32) : hexParaRgba(cor, 0.5 + Math.random() * 0.35);
-          ctx.lineWidth = grosura * (0.5 + Math.random() * 0.4);
-          ctx.globalAlpha = 0.55 + Math.random() * 0.4;
-          ctx.beginPath();
-          ctx.moveTo(pontos[0][0], pontos[0][1]);
-          for (let j = 1; j < pontos.length; j++) {
-            const dx = (Math.random() - 0.5) * 2.4;
-            const dy = (Math.random() - 0.5) * 2.4;
-            ctx.lineTo(pontos[j][0] + dx, pontos[j][1] + dy);
-          }
-          ctx.stroke();
-
-          ctx.restore();
-        }
-      }
-
-      function desenharSalPimenta(W, H) {
-        for (let i = 0; i < 320; i++) {
-          const cor = CORES[Math.floor(Math.random() * CORES.length)];
-          ctx.fillStyle = hexParaRgba(cor, 0.1 + Math.random() * 0.35);
-          const r = 0.4 + Math.random() * 2.4;
-          ctx.beginPath();
-          ctx.arc(Math.random() * W, Math.random() * H, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // alguns blocos de sombra grossa para quebrar limiar de cor do OCR
-        for (let i = 0; i < 7; i++) {
-          const cx = Math.random() * W;
-          const cy = Math.random() * H;
-          const raio = 14 + Math.random() * 30;
-          const cor = CORES[Math.floor(Math.random() * CORES.length)];
-          const brilho = ctx.createRadialGradient(cx, cy, 0, cx, cy, raio);
-          brilho.addColorStop(0, hexParaRgba(cor, 0.18 + Math.random() * 0.14));
-          brilho.addColorStop(1, hexParaRgba(cor, 0));
-          ctx.fillStyle = brilho;
-          ctx.fillRect(cx - raio, cy - raio, raio * 2, raio * 2);
-        }
-      }
-
-      function desenharLinha(W, H, cor, min, max, alphaMin, alphaMax) {
-        ctx.save();
-        ctx.strokeStyle = hexParaRgba(cor, alphaMin + Math.random() * (alphaMax - alphaMin));
-        ctx.lineWidth = min + Math.random() * (max - min);
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        const x0 = -12 + Math.random() * (W + 24);
-        const y0 = Math.random() * H;
-        ctx.moveTo(x0, y0);
-        if (Math.random() < 0.5) {
-          ctx.bezierCurveTo(
-            x0 + (Math.random() * W * 0.35 - W * 0.15), Math.random() * H,
-            x0 + (Math.random() * W * 0.5  - W * 0.2), Math.random() * H,
-            x0 + W * 0.7 + Math.random() * W * 0.2 - W * 0.1, Math.random() * H
-          );
-        } else {
-          ctx.lineTo(x0 + W * 0.5 + Math.random() * W * 0.4, y0 + (Math.random() - 0.5) * H * 0.6);
-          ctx.lineTo(x0 + W + Math.random() * W * 0.6 - W * 0.3, Math.random() * H);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      function desenharCaptcha(codigo) {
-        const W = canvas.width;
-        const H = canvas.height;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, W, H);
-
-        // Fundo em micro-gradiente com textura
-        const fundo = ctx.createLinearGradient(0, 0, W, H);
-        fundo.addColorStop(0, "#0b1220");
-        fundo.addColorStop(0.5, "#121d37");
-        fundo.addColorStop(1, "#0b1220");
-        ctx.fillStyle = fundo;
-        ctx.fillRect(0, 0, W, H);
-
-        // textura de "tinta gasta": sal/pimenta denso + manchas
-        desenharSalPimenta(W, H);
-
-        // linhas cruzadas antes do texto, mais numerosas e variadas
-        for (let i = 0; i < 8; i++) {
-          desenharLinha(W, H, CORES[(i + 1) % CORES.length], 1.2, 2.6, 0.4, 0.55);
-        }
-
-                // Caracteres como curvas (não como glifos rasterizados). Isso
-        // dificulta OCR que depende de formas de contorno padrão e de
-        // segmentação por cor/limiar.
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Verificação de Segurança</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+    body {
+      background:
+        radial-gradient(900px 500px at 50% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        #0f172a;
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .captcha-card {
+      background: #1e293b;
+      padding: 28px 24px 22px;
+      border-radius: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.08) inset;
+      width: 100%;
+      max-width: 400px;
+      border: 1px solid #334155;
+      text-align: center;
+    }
+
+    .captcha-badge {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 12px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .captcha-header {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #f8fafc;
+    }
+
+    .captcha-sub {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 18px;
+      line-height: 1.4;
+    }
+
+    /* Carregamento */
+    .spinner-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 0;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid #334155;
+      border-top: 4px solid #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .challenge-content { display: none; }
+
+    .challenge-box {
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      padding: 10px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 0;
+      flex: 1;
+      border-radius: 8px;
+      background: #020617;
+    }
+
+    .challenge-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #cbd5e1;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover { background: #334155; color: #f8fafc; }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .icon-btn[hidden] { display: none; }
+
+    input[type="text"] {
+      width: 100%;
+      height: 46px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0b1220;
+      color: #f8fafc;
+      margin-bottom: 12px;
+      outline: none;
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="text"]::placeholder {
+      letter-spacing: 0.02em;
+      font-weight: 400;
+      color: #64748b;
+    }
+
+    input[type="text"]:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+
+    input[type="text"]:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button.verify-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s, opacity 0.15s;
+    }
+
+    button.verify-btn:hover { background: #1d4ed8; }
+    button.verify-btn:active { transform: scale(0.99); }
+    button.verify-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .icon-btn:focus-visible,
+    button.verify-btn:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+
+    .status-msg {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      min-height: 22px;
+      line-height: 1.35;
+    }
+
+    .success { color: #4ade80; }
+    .error { color: #f87171; }
+
+    .meta {
+      margin-top: 6px;
+      font-size: 0.76rem;
+      color: #64748b;
+      min-height: 16px;
+    }
+
+    .shake { animation: shake 0.35s ease; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation-duration: 2.2s; }
+      .shake { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="captcha-card">
+    <div class="captcha-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+    </div>
+    <h1 class="captcha-header">Verificação Humana</h1>
+    <p class="captcha-sub">Digite o código da imagem para continuar.</p>
+
+    <div id="loader" class="spinner-container">
+      <div class="spinner"></div>
+      <span style="font-size: 0.85rem; color: #94a3b8;">Preparando verificação...</span>
+    </div>
+
+    <div id="challengeArea" class="challenge-content">
+      <div class="challenge-box">
+        <canvas id="captchaCanvas" width="480" height="140" role="img" aria-label="Imagem com o código de verificação"></canvas>
+        <div class="challenge-actions">
+          <button type="button" class="icon-btn" id="refreshBtn" title="Gerar novo código" aria-label="Gerar novo código">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 6.3"/>
+              <path d="M20 4v7h-7"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="audioBtn" title="Ouvir o código" aria-label="Ouvir o código" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4z"/>
+              <path d="M16.5 8.5a5 5 0 0 1 0 7"/>
+              <path d="M19 6a8.5 8.5 0 0 1 0 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <input type="text" id="userInput" placeholder="Digite o código (6 caracteres)" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" inputmode="text" aria-label="Código da imagem">
+      <button type="button" class="verify-btn" id="verifyBtn">Verificar</button>
+    </div>
+
+    <div id="status" class="status-msg" role="status" aria-live="polite"></div>
+    <div id="tentativas" class="meta"></div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 1. Impede que o desafio seja embutido em iframes de terceiros.
+      if (window.top !== window.self) {
+        try {
+          window.top.location = window.self.location;
+        } catch (erro) {
+          document.documentElement.innerHTML = "";
+          return;
+        }
+      }
+
+      // 2. Configuração
+      const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0, 1, I e O
+      const TAMANHO_CODIGO = 6;
+      const TEMPO_CARREGAMENTO_MS = 700;
+      const TEMPO_MINIMO_MS = 2500;        // tempo mínimo entre exibir o desafio e verificar
+      const MAX_TENTATIVAS = 5;
+      const TEMPO_BLOQUEIO_MS = 30000;     // pausa após esgotar as tentativas
+      const CORES = ["#38bdf8", "#f43f5e", "#a78bfa", "#facc15", "#34d399"];
+      const CORES_TEXTO = ["#f8fafc", "#e0f2fe", "#fde68a", "#bbf7d0", "#fecdd3", "#ddd6fe"];
+      const NOMES_FONETICOS = {
+        A: "á", B: "bê", C: "cê", D: "dê", E: "é", F: "éfe", G: "gê", H: "agá",
+        I: "i", J: "jota", K: "cá", L: "éle", M: "ême", N: "êne", O: "ó",
+        P: "pê", Q: "quê", R: "érre", S: "ésse", T: "tê", U: "u", V: "vê",
+        W: "dáblio", X: "xis", Y: "ípsilon", Z: "zê",
+        2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove"
+      };
+
+      // 3. Destino do redirecionamento
+      function extrairUrlDestino() {
+        const bruto = new URLSearchParams(window.location.search).get("url");
+        if (!bruto) return "https://google.com";
+        const candidato = /^[a-z][a-z0-9+.-]*:\/\//i.test(bruto) ? bruto : "https://" + bruto;
+        try {
+          const url = new URL(candidato);
+          if (url.protocol === "http:" || url.protocol === "https:") return url.href;
+        } catch (erro) { /* URL inválida */ }
+        return "https://google.com";
+      }
+      const targetUrl = extrairUrlDestino();
+
+      // 4. Elementos e estado
+      const loader = document.getElementById("loader");
+      const challengeArea = document.getElementById("challengeArea");
+      const canvas = document.getElementById("captchaCanvas");
+      const ctx = canvas.getContext("2d");
+      const input = document.getElementById("userInput");
+      const verifyBtn = document.getElementById("verifyBtn");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const audioBtn = document.getElementById("audioBtn");
+      const status = document.getElementById("status");
+      const tentativasEl = document.getElementById("tentativas");
+      const card = document.querySelector(".captcha-card");
+
+      let codigoAtual = "";
+      let tentativasRestantes = MAX_TENTATIVAS;
+      let bloqueadoAte = 0;
+      let temporizadorBloqueio = null;
+      let desafioMostradoEm = 0;
+      let codigoPronto = false;
+
+      // 5. Utilidades
+      function hexParaRgba(hex, alpha) {
+        const valor = parseInt(hex.slice(1), 16);
+        const r = (valor >> 16) & 255;
+        const g = (valor >> 8) & 255;
+        const b = valor & 255;
+        return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+      }
+
+      function gerarCodigo() {
+        const valores = new Uint32Array(TAMANHO_CODIGO);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(valores);
+        } else {
+          for (let i = 0; i < valores.length; i++) valores[i] = Math.floor(Math.random() * 0x100000000);
+        }
+        let codigo = "";
+        for (let i = 0; i < valores.length; i++) {
+          codigo += ALFABETO.charAt(valores[i] % ALFABETO.length);
+        }
+        return codigo;
+      }
+
+      function definirStatus(texto, tipo) {
+        status.textContent = texto;
+        status.className = "status-msg" + (tipo ? " " + tipo : "");
+      }
+
+      function atualizarTentativas() {
+        tentativasEl.textContent = tentativasRestantes > 0
+          ? "Tentativas restantes: " + tentativasRestantes
+          : "Tentativas esgotadas.";
+      }
+
+      function animarErro() {
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+      }
+
+      card.addEventListener("animationend", function () {
+        card.classList.remove("shake");
+      });
+
+      // 6. Geometria dos glifos (SVG paths ~34x34)
+      const HACHURAS_REF = 40;
+
+      const CURVAS_SIMBOLOS = {
+        A: "M14 37 L4 3 L14 3 L24 3 L34 37 M24 3 L24 37 L4 37 M14 3 L4 37 M24 3 L34 37",
+        B: "M4 3 L4 37 L34 37 M4 3 L34 3 L34 18 L10 18 L10 22 L34 22 L34 34 L4 34 Z M14 3 L14 18 M14 22 L14 34",
+        C: "M30 5 L8 5 C30 5 5 19 5 19 L5 25 C5 37 20 37 20 37 L10 37",
+        D: "M4 3 L4 37 L34 37 L28 3 L4 3 M24 3 L24 37",
+        E: "M4 3 L34 3 L34 5 L14 5 L14 20 L30 20 L30 22 L14 22 L14 37 L34 37 L34 35 L4 35 Z M4 3 L34 3 M4 3 L34 35",
+        F: "M4 3 L34 3 L34 5 L14 5 L14 20 L30 20 L30 22 L4 22 Z M4 3 L34 3 M4 3 L34 5 L4 35 M4 3 L4 37",
+        G: "M30 5 L8 5 C30 5 5 19 5 19 L5 30 C5 37 20 37 20 37 L10 37 M24 30 L24 37",
+        H: "M4 3 L4 37 M34 3 L34 37 M4 19 L34 19 M4 3 L34 3",
+        J: "M24 4 L4 4 L4 37 L14 37 M4 9 L24 9 M4 4 L4 0",
+        K: "M4 3 L4 37 M34 3 L4 19 M34 37 L4 19 M34 3 L4 37",
+        L: "M4 3 L4 37 L34 37 M4 3 L34 3",
+        M: "M4 37 L4 3 L14 18 L24 3 L24 37 M4 3 L24 37 M4 37 L24 37 M4 3 L14 18 M14 18 L34 37 M24 3 L34 37",
+        N: "M4 37 L4 3 L34 37 M4 3 L34 37 M4 3 L4 37 M4 3 L24 20 M24 20 L34 3",
+        P: "M4 3 L4 37 L34 37 L34 3 L4 3 M14 3 L14 21 M24 21 L4 21 L4 25 M4 25 L34 25",
+        Q: "M30 5 L8 5 C30 5 5 30 5 30 L5 37 M24 24 L38 24",
+        R: "M4 3 L4 37 L34 37 L34 3 L4 3 M14 3 L14 22 L34 3 M4 27 L16 37 L34 37",
+        S: "M24 5 L4 5 C30 5 29 19 19 19 L5 25 C25 37 30 37 30 37 L4 37 M24 25 L30 19 C25 25 20 25 20 25",
+        T: "M4 3 L34 3 L19 37 M19 3 L19 37 M4 3 L19 20 M19 3 L34 3",
+        U: "M4 5 L4 33 M34 33 L34 5 C34 37 4 37 4 37 L14 37 M4 5 L14 37 M34 5 L24 37",
+        V: "M4 37 L4 3 L19 37 L19 37 M4 3 L19 37 M19 37 L34 3 M19 37 L24 37",
+        W: "M4 37 L4 3 L14 18 L14 37 M14 18 L24 3 L24 37 M24 3 L34 37 M4 3 L24 37 M4 37 L24 37 M14 18 L34 37",
+        X: "M4 3 L34 37 L34 3 L4 37 M4 3 L34 37 M4 37 L34 3 M4 3 L19 19",
+        Y: "M4 37 L4 22 L19 19 L24 24 L34 3 L34 24 L19 19 L19 37 M34 3 L19 19 M4 37 L19 19",
+        Z: "M4 3 L34 3 L34 37 L4 37 L4 5 L24 3 M4 3 L34 37 M4 5 L34 3 M14 5 L34 37 M4 3 L34 37",
+        2: "M34 3 L4 3 L4 22 L24 22 L34 12 M24 25 L4 25 L4 37 L34 37 M4 3 L34 37",
+        3: "M4 3 L34 3 L34 12 L14 12 L14 16 L34 16 L34 25 L14 25 L14 37 L34 37 M4 16 L14 16 L14 37 L4 37",
+        4: "M4 37 L20 22 L4 22 L4 3 M34 37 L34 3 L20 22 M4 12 L34 12 M20 12 L20 37",
+        5: "M34 4 L4 4 L4 21 L30 21 L30 25 L4 25 L4 37 L34 37 M34 21 L24 21 L24 4 L30 4 M4 4 L30 4",
+        6: "M30 5 L4 5 C30 5 5 22 5 22 L5 22 L14 22 L14 18 L5 18 C12 18 14 18 14 18 L14 18 L14 8 L30 8 L30 22 L14 22 M4 8 L30 8 M4 8 L14 8",
+        7: "M4 3 L34 3 L30 19 L24 3 L4 3 M4 3 L34 37 M34 3 L30 19 M4 3 L24 37",
+        8: "M24 3 L4 12 L4 22 L24 22 L4 32 L24 32 L4 37 L34 37 M24 3 L34 12 M24 12 L34 22 M24 22 L34 32 M24 32 L34 37",
+        9: "M24 3 L34 12 L24 22 M24 22 L4 22 L4 32 M24 22 L34 32 L34 37 L4 37 L4 8 M24 3 L14 8"
+      };
+
+      function desenharTextoCurvo(codigo, passo, margem) {
+        const H = canvas.height;
+
+        for (let i = 0; i < codigo.length; i++) {
+          const caractere = codigo.charAt(i);
+          const base = CURVAS_SIMBOLOS[caractere];
+          if (!base) continue;
+
+          const x = margem + passo * (i + 0.5) + (Math.random() * 10 - 5);
+          const y = H / 2 + (Math.random() * 18 - 9);
+          const angulo = (Math.random() - 0.5) * 0.45;
+          const tamanhoBase = 68 + Math.random() * 14;
+          const escala = tamanhoBase / HACHURAS_REF;
+          const cor = CORES_TEXTO[Math.floor(Math.random() * CORES_TEXTO.length)];
+          const grosura = 1.6 + Math.random() * 1.0;
+
+          const caminho = new Path2D(base);
+
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(angulo);
+          ctx.scale(escala, escala);
+          ctx.translate(-19, -20); // centraliza o glifo (~38x40) na origem
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+
+          // Contorno escuro para destacar do fundo
+          ctx.lineWidth = grosura + 1.4;
+          ctx.strokeStyle = "rgba(2, 6, 23, 0.85)";
+          ctx.stroke(caminho);
+
+          // Traço principal colorido
+          ctx.lineWidth = grosura;
+          ctx.strokeStyle = hexParaRgba(cor, 0.85 + Math.random() * 0.15);
+          ctx.stroke(caminho);
+
+          ctx.restore();
+        }
+      }
+
+      function desenharSalPimenta(W, H) {
+        for (let i = 0; i < 320; i++) {
+          const cor = CORES[Math.floor(Math.random() * CORES.length)];
+          ctx.fillStyle = hexParaRgba(cor, 0.1 + Math.random() * 0.35);
+          const r = 0.4 + Math.random() * 2.4;
+          ctx.beginPath();
+          ctx.arc(Math.random() * W, Math.random() * H, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let i = 0; i < 7; i++) {
+          const cx = Math.random() * W;
+          const cy = Math.random() * H;
+          const raio = 14 + Math.random() * 30;
+          const cor = CORES[Math.floor(Math.random() * CORES.length)];
+          const brilho = ctx.createRadialGradient(cx, cy, 0, cx, cy, raio);
+          brilho.addColorStop(0, hexParaRgba(cor, 0.18 + Math.random() * 0.14));
+          brilho.addColorStop(1, hexParaRgba(cor, 0));
+          ctx.fillStyle = brilho;
+          ctx.fillRect(cx - raio, cy - raio, raio * 2, raio * 2);
+        }
+      }
+
+      function desenharLinha(W, H, cor, min, max, alphaMin, alphaMax) {
+        ctx.save();
+        ctx.strokeStyle = hexParaRgba(cor, alphaMin + Math.random() * (alphaMax - alphaMin));
+        ctx.lineWidth = min + Math.random() * (max - min);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        const x0 = -12 + Math.random() * (W + 24);
+        const y0 = Math.random() * H;
+        ctx.moveTo(x0, y0);
+        if (Math.random() < 0.5) {
+          ctx.bezierCurveTo(
+            x0 + (Math.random() * W * 0.35 - W * 0.15), Math.random() * H,
+            x0 + (Math.random() * W * 0.5  - W * 0.2), Math.random() * H,
+            x0 + W * 0.7 + Math.random() * W * 0.2 - W * 0.1, Math.random() * H
+          );
+        } else {
+          ctx.lineTo(x0 + W * 0.5 + Math.random() * W * 0.4, y0 + (Math.random() - 0.5) * H * 0.6);
+          ctx.lineTo(x0 + W + Math.random() * W * 0.6 - W * 0.3, Math.random() * H);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function desenharCaptcha(codigo) {
+        const W = canvas.width;
+        const H = canvas.height;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+
+        const fundo = ctx.createLinearGradient(0, 0, W, H);
+        fundo.addColorStop(0, "#0b1220");
+        fundo.addColorStop(0.5, "#121d37");
+        fundo.addColorStop(1, "#0b1220");
+        ctx.fillStyle = fundo;
+        ctx.fillRect(0, 0, W, H);
+
+        desenharSalPimenta(W, H);
+
+        for (let i = 0; i < 8; i++) {
+          desenharLinha(W, H, CORES[(i + 1) % CORES.length], 1.2, 2.6, 0.4, 0.55);
+        }
+
         const margem = 40;
         const passo = (W - margem * 2) / codigo.length;
-        desenharTextoCurvo(codigo, passo, margem);
-
-        // texto ainda pode ter linhas cruzadas atrás dele para
-        // fragmentar o reconhecimento por cor
-        for (let i = 0; i < 5; i++) {
-          desenharLinha(W, H, CORES[(i + 3) % CORES.length], 1.5, 2.4, 0.5, 0.7);
-        }
-
-        // borda fina de sombra em torno do texto para ajudar a legibilidade
-        // humana sem facilitar OCR (apenas um leve "glow" escuro)
-        ctx.save();
-        ctx.strokeStyle = "rgba(2, 6, 23, 0.5)";
-        ctx.lineWidth = 2.2;
-        ctx.lineJoin = "round";
-        ctx.strokeRect(14, 8, W - 28, H - 16);
-        ctx.restore();
-      }
-
-      // 7. Geração do desafio
-      function gerarCaptcha() {
-        codigoPronto = false;
-        codigoAtual = gerarCodigo();
-        desenharCaptcha(codigoAtual);
-        input.value = "";
-        codigoPronto = true;
-      }
-
-      // 8. Leitura em voz alta (quando o navegador suporta)
-      function ouvirCodigo() {
-        if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-        if (!codigoAtual || Date.now() < bloqueadoAte) return;
-        speechSynthesis.cancel();
-        const vozes = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-        const vozPt = vozes.find(function (v) { return /^pt[-_]?BR/i.test(v.lang); }) ||
-                      vozes.find(function (v) { return /^pt/i.test(v.lang); }) || null;
-        for (let i = 0; i < codigoAtual.length; i++) {
-          const nome = NOMES_FONETICOS[codigoAtual.charAt(i)] || codigoAtual.charAt(i);
-          const fala = new SpeechSynthesisUtterance(nome);
-          fala.lang = "pt-BR";
-          fala.rate = 0.85;
-          if (vozPt) fala.voice = vozPt;
-          speechSynthesis.speak(fala);
-        }
-      }
-
-      // 9. Tentativas e bloqueio temporário
-      function bloquearTentativas() {
-        bloqueadoAte = Date.now() + TEMPO_BLOQUEIO_MS;
-        input.disabled = true;
-        verifyBtn.disabled = true;
-        refreshBtn.disabled = true;
-        audioBtn.disabled = true;
-        animarErro();
-        if ("speechSynthesis" in window) speechSynthesis.cancel();
-        atualizarContagemBloqueio();
-        temporizadorBloqueio = setInterval(atualizarContagemBloqueio, 250);
-      }
-
-      function atualizarContagemBloqueio() {
-        const restante = Math.max(0, Math.ceil((bloqueadoAte - Date.now()) / 1000));
-        if (restante > 0) {
-          definirStatus("✕ Muitas tentativas incorretas. Tente novamente em " + restante + " s.", "error");
-          return;
-        }
-        clearInterval(temporizadorBloqueio);
-        temporizadorBloqueio = null;
-        bloqueadoAte = 0;
-        tentativasRestantes = MAX_TENTATIVAS;
-        atualizarTentativas();
-        input.disabled = false;
-        verifyBtn.disabled = false;
-        refreshBtn.disabled = false;
-        audioBtn.disabled = false;
-        desafioMostradoEm = Date.now();
-        gerarCaptcha();
-        definirStatus("Você já pode tentar novamente.", "");
-        input.focus();
-      }
-
-      // 10. Verificação
-      function verificar(eventoConfiavel) {
-        if (eventoConfiavel === false) return;
-        if (Date.now() < bloqueadoAte) return;
-        if (!codigoPronto) return;
-
-        const agora = Date.now();
-        if (agora - desafioMostradoEm < TEMPO_MINIMO_MS) {
-          definirStatus("Aguarde um instante antes de verificar.", "error");
-          return;
-        }
-
-        const entrada = input.value.trim().toUpperCase().replace(/\s+/g, "");
-        if (!entrada) {
-          definirStatus("Por favor, digite o código da imagem.", "error");
-          input.focus();
-          return;
-        }
-        if (entrada.length !== TAMANHO_CODIGO) {
-          definirStatus("O código tem " + TAMANHO_CODIGO + " caracteres.", "error");
-          input.focus();
-          return;
-        }
-
-        if (entrada === codigoAtual) {
-          definirStatus("✓ Verificado! Redirecionando...", "success");
-          input.disabled = true;
-          verifyBtn.disabled = true;
-          refreshBtn.disabled = true;
-          audioBtn.disabled = true;
-          if ("speechSynthesis" in window) speechSynthesis.cancel();
-          setTimeout(function () {
-            window.location.href = targetUrl;
-          }, 900);
-          return;
-        }
-
-        tentativasRestantes -= 1;
-        atualizarTentativas();
-        if ("speechSynthesis" in window) speechSynthesis.cancel();
-
-        if (tentativasRestantes <= 0) {
-          bloquearTentativas();
-        } else {
-          definirStatus("✕ Código incorreto. Tente novamente.", "error");
-          animarErro();
-          gerarCaptcha();
-        }
-      }
-
-      // 11. Eventos
-      input.addEventListener("keydown", function (evento) {
-        if (evento.key === "Enter") {
-          evento.preventDefault();
-          verificar(evento.isTrusted);
-        }
-      });
-
-      verifyBtn.addEventListener("click", function (evento) {
-        verificar(evento.isTrusted);
-      });
-
-      refreshBtn.addEventListener("click", function (evento) {
-        if (!evento.isTrusted || Date.now() < bloqueadoAte) return;
-        gerarCaptcha();
-        definirStatus("", "");
-        input.focus();
-      });
-
-      audioBtn.addEventListener("click", function (evento) {
-        if (!evento.isTrusted) return;
-        ouvirCodigo();
-      });
-
-      // 12. Início
-      if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
-        audioBtn.hidden = false;
-        if (speechSynthesis.getVoices) speechSynthesis.getVoices();
-      }
-
-      atualizarTentativas();
-
-      setTimeout(function () {
-        loader.style.display = "none";
-        challengeArea.style.display = "block";
-        desafioMostradoEm = Date.now();
-        gerarCaptcha();
-      }, TEMPO_CARREGAMENTO_MS);
-    })();
-  </script>
-
-</body>
-</html>
+        desenharTextoCurvo(codigo, passo, margem);
+
+        for (let i = 0; i < 5; i++) {
+          desenharLinha(W, H, CORES[(i + 3) % CORES.length], 1.5, 2.4, 0.5, 0.7);
+        }
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(2, 6, 23, 0.5)";
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = "round";
+        ctx.strokeRect(14, 8, W - 28, H - 16);
+        ctx.restore();
+      }
+
+      // 7. Geração do desafio
+      function gerarCaptcha() {
+        codigoPronto = false;
+        codigoAtual = gerarCodigo();
+        desenharCaptcha(codigoAtual);
+        input.value = "";
+        codigoPronto = true;
+      }
+
+      // 8. Leitura em voz alta (quando o navegador suporta)
+      function ouvirCodigo() {
+        if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+        if (!codigoAtual || Date.now() < bloqueadoAte) return;
+        speechSynthesis.cancel();
+        const vozes = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+        const vozPt = vozes.find(function (v) { return /^pt[-_]?BR/i.test(v.lang); }) ||
+                      vozes.find(function (v) { return /^pt/i.test(v.lang); }) || null;
+        for (let i = 0; i < codigoAtual.length; i++) {
+          const nome = NOMES_FONETICOS[codigoAtual.charAt(i)] || codigoAtual.charAt(i);
+          const fala = new SpeechSynthesisUtterance(nome);
+          fala.lang = "pt-BR";
+          fala.rate = 0.85;
+          if (vozPt) fala.voice = vozPt;
+          speechSynthesis.speak(fala);
+        }
+      }
+
+      // 9. Tentativas e bloqueio temporário
+      function bloquearTentativas() {
+        bloqueadoAte = Date.now() + TEMPO_BLOQUEIO_MS;
+        input.disabled = true;
+        verifyBtn.disabled = true;
+        refreshBtn.disabled = true;
+        audioBtn.disabled = true;
+        animarErro();
+        if ("speechSynthesis" in window) speechSynthesis.cancel();
+        atualizarContagemBloqueio();
+        temporizadorBloqueio = setInterval(atualizarContagemBloqueio, 250);
+      }
+
+      function atualizarContagemBloqueio() {
+        const restante = Math.max(0, Math.ceil((bloqueadoAte - Date.now()) / 1000));
+        if (restante > 0) {
+          definirStatus("✕ Muitas tentativas incorretas. Tente novamente em " + restante + " s.", "error");
+          return;
+        }
+        clearInterval(temporizadorBloqueio);
+        temporizadorBloqueio = null;
+        bloqueadoAte = 0;
+        tentativasRestantes = MAX_TENTATIVAS;
+        atualizarTentativas();
+        input.disabled = false;
+        verifyBtn.disabled = false;
+        refreshBtn.disabled = false;
+        audioBtn.disabled = false;
+        desafioMostradoEm = Date.now();
+        gerarCaptcha();
+        definirStatus("Você já pode tentar novamente.", "");
+        input.focus();
+      }
+
+      // 10. Verificação
+      function verificar(eventoConfiavel) {
+        if (eventoConfiavel === false) return;
+        if (Date.now() < bloqueadoAte) return;
+        if (!codigoPronto) return;
+
+        const agora = Date.now();
+        if (agora - desafioMostradoEm < TEMPO_MINIMO_MS) {
+          definirStatus("Aguarde um instante antes de verificar.", "error");
+          return;
+        }
+
+        const entrada = input.value.trim().toUpperCase().replace(/\s+/g, "");
+        if (!entrada) {
+          definirStatus("Por favor, digite o código da imagem.", "error");
+          input.focus();
+          return;
+        }
+        if (entrada.length !== TAMANHO_CODIGO) {
+          definirStatus("O código tem " + TAMANHO_CODIGO + " caracteres.", "error");
+          input.focus();
+          return;
+        }
+
+        if (entrada === codigoAtual) {
+          definirStatus("✓ Verificado! Redirecionando...", "success");
+          input.disabled = true;
+          verifyBtn.disabled = true;
+          refreshBtn.disabled = true;
+          audioBtn.disabled = true;
+          if ("speechSynthesis" in window) speechSynthesis.cancel();
+          setTimeout(function () {
+            window.location.href = targetUrl;
+          }, 900);
+          return;
+        }
+
+        tentativasRestantes -= 1;
+        atualizarTentativas();
+        if ("speechSynthesis" in window) speechSynthesis.cancel();
+
+        if (tentativasRestantes <= 0) {
+          bloquearTentativas();
+        } else {
+          definirStatus("✕ Código incorreto. Tente novamente.", "error");
+          animarErro();
+          gerarCaptcha();
+        }
+      }
+
+      // 11. Eventos
+      input.addEventListener("keydown", function (evento) {
+        if (evento.key === "Enter") {
+          evento.preventDefault();
+          verificar(evento.isTrusted);
+        }
+      });
+
+      verifyBtn.addEventListener("click", function (evento) {
+        verificar(evento.isTrusted);
+      });
+
+      refreshBtn.addEventListener("click", function (evento) {
+        if (!evento.isTrusted || Date.now() < bloqueadoAte) return;
+        gerarCaptcha();
+        definirStatus("", "");
+        input.focus();
+      });
+
+      audioBtn.addEventListener("click", function (evento) {
+        if (!evento.isTrusted) return;
+        ouvirCodigo();
+      });
+
+      // 12. Início
+      if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+        audioBtn.hidden = false;
+        if (speechSynthesis.getVoices) speechSynthesis.getVoices();
+      }
+
+      atualizarTentativas();
+
+      setTimeout(function () {
+        loader.style.display = "none";
+        challengeArea.style.display = "block";
+        desafioMostradoEm = Date.now();
+        gerarCaptcha();
+      }, TEMPO_CARREGAMENTO_MS);
+    })();
+  </script>
+
+</body>
+</html>
+</body>
+
+</html>
+
